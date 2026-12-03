@@ -6,7 +6,7 @@ import { fetchJson, HttpError } from './http.js'
 import type { FetchOptions } from './types.js'
 
 const require = createRequire(import.meta.url)
-const REPOSITORY = 'cocofhu/anime-find'
+const REPOSITORY = 'EastMG/anime-find'
 export const NPM_PACKAGE = '@cocofhu/anime-find'
 export const DEFAULT_PROFILE = process.env.DSH_PROFILE || 'web'
 

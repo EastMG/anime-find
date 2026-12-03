@@ -1,14 +1,14 @@
 {
   "name": "@cocofhu/anime-find",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "DeepSeek Harness 插件：对话内多源搜番，卡片详情、磁力复制与规则流媒体在线播放",
-  "homepage": "https://github.com/cocofhu/anime-find#readme",
+  "homepage": "https://github.com/EastMG/anime-find#readme",
   "bugs": {
-    "url": "https://github.com/cocofhu/anime-find/issues"
+    "url": "https://github.com/EastMG/anime-find/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cocofhu/anime-find.git"
+    "url": "git+https://github.com/EastMG/anime-find.git"
   },
   "type": "module",
   "main": "lib/host.js",

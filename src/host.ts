@@ -39,6 +39,21 @@ type SettingsWriter = SettingsMigrateTarget & {
   replace: (ns: string, section: object) => Promise<unknown>
 }
 
+/**
+ * DSH 0.1.7 起 settings 服务只剩 describe/update，插件配置改为写回自己在
+ * profile 里的 loader entry。这里把 editor 包成与老版 settings 相同的 writer 形状，
+ * 让上层 API（保存、迁移）不用区分版本。
+ */
+type ConfigEditorLike = {
+  edit: (entry: unknown, next: (current: Record<string, unknown>) => Record<string, unknown>) => Promise<unknown>
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {}
+}
+
 export interface Config extends PluginConfig {}
 
 export const Config: Schema<Config> = Schema.object({
@@ -61,9 +76,15 @@ export function applyResolvedSettings(cfg: PluginConfig, current: () => unknown)
 
 export function apply(ctx: Context, config: Config): void {
   const cfg = withDefaults(config)
-  assignConfig(cfg, readOverlay())
   let current: () => unknown = () => config
   let settingsWriter: SettingsWriter | undefined
+
+  // 0.1.7+ 用 configEditor 写回 entry，配置就在 profile 里；这时不再读旧的
+  // $DSH_HOME/anime-find.json，否则陈旧的 json 会盖掉用户刚在设置页保存的值。
+  const editor = (ctx as unknown as { get?: (name: string) => unknown }).get?.('configEditor') as ConfigEditorLike | undefined
+  const entry = (ctx as unknown as { fiber?: { entry?: unknown } }).fiber?.entry
+  const usesEntryConfig = editor !== undefined && typeof editor.edit === 'function' && entry !== undefined
+  if (!usesEntryConfig) assignConfig(cfg, readOverlay())
 
   ctx.tools.register(defineTool({
     name: 'anime_find_search',
@@ -133,9 +154,28 @@ export function apply(ctx: Context, config: Config): void {
     server.register({ kind: 'exact', path: '/plugins/anime-find/hls.min.js', handler: (_req, res) => handleHlsAsset(res) })
   })
 
-  // Register through the optional settings service and keep its writer for API persistence.
+  if (usesEntryConfig) {
+    const edit = editor.edit.bind(editor)
+    settingsWriter = {
+      // 0.2.x 的配置就在 entry 里，旧 json overlay 保持不动，不再做一次性导入。
+      replace: (_ns, section) =>
+        edit(entry, (currentConfig) => ({ ...asRecord(currentConfig), ...asRecord(section) })),
+    }
+    return
+  }
+
+  // 0.1.6 及更早：settings 服务带 register，配置落在 settings.yaml。
   ctx.inject(['settings'], (sctx) => {
-    const settings = (sctx as unknown as { settings: SettingsWriter & { register: (ns: string, schema: unknown, options: { base: unknown }) => { get: () => unknown; watch: (l: () => void) => void } }; effect?: (factory: () => () => void) => void }).settings
+    const settings = (sctx as unknown as {
+      settings?: SettingsWriter & {
+        register?: (ns: string, schema: unknown, options: { base: unknown }) => { get: () => unknown; watch: (listener: () => void) => void }
+      }
+      effect?: (factory: () => () => void) => void
+    }).settings
+    if (settings === undefined || typeof settings.register !== 'function') {
+      console.warn('[anime-find] 当前 DSH 的 settings 服务不支持 register，插件配置页不可用；请改用 profile 里 anime-find 条目的 config:')
+      return
+    }
     const effect = (sctx as unknown as { effect?: (factory: () => () => void) => void }).effect
     const scope = settings.register(ANIME_FIND_SETTINGS_NS, Config, { base: config })
     current = () => scope.get()

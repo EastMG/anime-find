@@ -200,6 +200,15 @@ DSH_HOME="$DSH_HOME" npx @deepseek-ai/dsh plugin --profile web add /absolute/pat
 
 提交 Issue 或 Pull Request 前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 
+## 维护与兼容性
+
+本仓库是 [cocofhu/anime-find](https://github.com/cocofhu/anime-find) 的接续维护分支；上游最后一版为 0.1.12（2026-08），此后没有新版本。
+
+- **DSH 0.1.7 及更新**：settings 服务移除了 `register`，插件配置改由 `configEditor` 写回本插件在 profile 里的 entry。设置页可正常保存，保存后插件会重载一次。
+- **DSH 0.1.6 及更早**：仍使用 settings 服务的 `register`，配置落在 `$DSH_HOME/settings.yaml`。
+- 走 entry 配置时不再读取旧的 `$DSH_HOME/anime-find.json`，否则陈旧的 json 会盖掉刚保存的设置。
+- 从源码安装：`pnpm install && pnpm build`，再 `dsh plugin --profile <profile> add /absolute/path/to/anime-find`。
+
 ## 许可证
 
 [MIT](LICENSE)
